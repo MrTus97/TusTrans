@@ -15,7 +15,7 @@
 - **Dịch ở mọi ứng dụng:** trình duyệt, Word, Excel, PDF, Teams, Slack, IDE... Ứng dụng nào bôi đen và copy được chữ thì dịch được.
 - **Chế độ tự động (Alt+F12):** khỏi bấm phím tắt, chỉ cần bôi đen (kéo chuột, nhấp đúp, Shift+click) là popup hiện ra.
 - **Tự nhận diện ngôn ngữ:** chữ tiếng Anh hoặc tiếng Nhật được dịch sang tiếng Việt; chữ tiếng Việt được dịch sang tiếng Nhật. Đổi được trong Cài đặt, hoặc chọn lại ngay trên popup.
-- **Nhẹ:** một file `.exe` khoảng 500 KB, dùng ít RAM, không cần cài .NET, Java hay thư viện nào khác.
+- **Nhẹ:** một file `.exe` chưa tới 500 KB, dùng ít RAM, không cần cài .NET, Java hay thư viện nào khác.
 - **Không đụng clipboard:** nội dung bạn đã copy trước đó được trả lại sau khi dịch.
 - **Portable:** giải nén là chạy. Cài đặt nằm luôn trong thư mục, mang sang máy khác vẫn còn.
 
