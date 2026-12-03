@@ -1,0 +1,25 @@
+[package]
+name = "tustran"
+version = "0.2.0"
+edition = "2021"
+description = "Bôi đen text, bấm phím tắt, xem bản dịch Anh/Nhật/Việt trong popup (Windows)"
+build = "build.rs"
+license = "MIT"
+repository = "https://github.com/MrTus97/TusTrans"
+readme = "README.md"
+publish = false
+
+[dependencies]
+serde_json = "1"
+# Import libraries for Win32 functions, for both the MSVC and GNU toolchains.
+windows-targets = "0.52"
+
+[build-dependencies]
+embed-manifest = "1.4"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

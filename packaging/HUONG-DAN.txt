@@ -1,0 +1,35 @@
+TUSTRAN - BẢN PORTABLE
+======================
+
+Không cần cài đặt. Copy cả thư mục này sang máy khác rồi chạy TusTran.exe.
+
+Yêu cầu: Windows 10 (bản 1607 trở lên) hoặc Windows 11, 64-bit, có mạng Internet
+(tool dịch qua Google Translate).
+
+CÁCH DÙNG
+- Chạy TusTran.exe. Icon 文 xuất hiện ở khay hệ thống (góc phải thanh taskbar).
+- Bôi đen text rồi bấm Alt+F1: popup hiện bản dịch.
+- Alt+F12: bật/tắt chế độ tự động. Khi bật, chỉ cần bôi đen bằng chuột là dịch.
+- Chuột phải icon 文: Cài đặt, tạm tắt, thoát.
+
+CÀI ĐẶT VÀ LOG
+Cài đặt (config.json) và log (tustran.log) được lưu ngay trong thư mục này,
+nên copy thư mục sang máy khác là mang theo luôn cài đặt.
+Xóa file config.json nếu muốn tool lưu cài đặt vào %APPDATA%\TusTran như bản thường.
+Nếu đặt thư mục ở nơi không ghi được (ví dụ C:\Program Files), tool không lưu được cài đặt.
+
+KHỞI ĐỘNG CÙNG WINDOWS
+Bật trong Cài đặt trên từng máy. Nếu sau đó chuyển thư mục đi chỗ khác,
+vào Cài đặt tắt rồi bật lại mục này để cập nhật đường dẫn.
+
+NẾU WINDOWS CẢNH BÁO
+File không có chữ ký số. Nếu tải qua Internet, email hoặc Teams, Windows có thể hiện
+"Windows protected your PC": bấm "More info" -> "Run anyway".
+Hoặc chuột phải TusTran.exe -> Properties -> tick "Unblock" -> OK.
+Phần mềm diệt virus của công ty có thể chặn vì tool đọc thao tác chuột và gửi Ctrl+C
+để lấy text đang bôi đen. Khi đó cần bộ phận IT cho phép.
+
+MÃ NGUỒN VÀ GIẤY PHÉP
+Mã nguồn, bản mới nhất và báo lỗi: https://github.com/MrTus97/TusTrans
+Phần mềm mã nguồn mở theo giấy phép MIT (xem LICENSE.txt): được tự do dùng,
+sửa đổi và chia sẻ lại, miễn là giữ thông báo bản quyền và giấy phép.
