@@ -49,6 +49,7 @@ pub const WM_PAINT: u32 = 0x000F;
 pub const WM_CLOSE: u32 = 0x0010;
 pub const WM_QUIT: u32 = 0x0012;
 pub const WM_ERASEBKGND: u32 = 0x0014;
+pub const WM_SETCURSOR: u32 = 0x0020;
 pub const WM_SETFONT: u32 = 0x0030;
 pub const WM_CONTEXTMENU: u32 = 0x007B;
 pub const WM_SETICON: u32 = 0x0080;
@@ -59,8 +60,11 @@ pub const WM_TIMER: u32 = 0x0113;
 pub const WM_CTLCOLOREDIT: u32 = 0x0133;
 pub const WM_CTLCOLORBTN: u32 = 0x0135;
 pub const WM_CTLCOLORSTATIC: u32 = 0x0138;
+pub const WM_MOUSEMOVE: u32 = 0x0200;
 pub const WM_LBUTTONDOWN: u32 = 0x0201;
 pub const WM_LBUTTONUP: u32 = 0x0202;
+pub const WM_RBUTTONDOWN: u32 = 0x0204;
+pub const WM_CAPTURECHANGED: u32 = 0x0215;
 pub const WM_DPICHANGED: u32 = 0x02E0;
 pub const WM_HOTKEY: u32 = 0x0312;
 pub const WM_USER: u32 = 0x0400;
@@ -183,6 +187,13 @@ pub const SM_CYDOUBLECLK: i32 = 37;
 pub const SM_CXEDGE: i32 = 45;
 pub const SM_CYEDGE: i32 = 46;
 pub const SM_CXSMICON: i32 = 49;
+pub const SM_XVIRTUALSCREEN: i32 = 76;
+pub const SM_YVIRTUALSCREEN: i32 = 77;
+pub const SM_CXVIRTUALSCREEN: i32 = 78;
+pub const SM_CYVIRTUALSCREEN: i32 = 79;
+
+pub const IDC_ARROW: PCWSTR = 32512usize as PCWSTR;
+pub const IDC_CROSS: PCWSTR = 32515usize as PCWSTR;
 
 pub const ICON_SMALL: usize = 0;
 pub const ICON_BIG: usize = 1;
@@ -195,6 +206,9 @@ pub const DWMWCP_ROUND: u32 = 2;
 pub const LWA_ALPHA: u32 = 0x0000_0002;
 
 pub const MB_OK: u32 = 0x0000;
+pub const MB_YESNO: u32 = 0x0004;
+pub const MB_ICONQUESTION: u32 = 0x0020;
+pub const IDYES: i32 = 6;
 pub const MB_ICONWARNING: u32 = 0x0030;
 pub const MB_ICONINFORMATION: u32 = 0x0040;
 pub const MB_SETFOREGROUND: u32 = 0x0001_0000;
@@ -221,6 +235,9 @@ pub const DEFAULT_PITCH: u32 = 0;
 pub const TRANSPARENT: i32 = 1;
 pub const DIB_RGB_COLORS: u32 = 0;
 pub const BI_RGB: u32 = 0;
+pub const SRCCOPY: u32 = 0x00CC_0020;
+/// Also captures layered windows (other apps' overlays) in screenshots.
+pub const CAPTUREBLT: u32 = 0x4000_0000;
 
 pub const DT_CENTER: u32 = 0x0001;
 pub const DT_VCENTER: u32 = 0x0004;
@@ -287,6 +304,10 @@ pub const CF_UNICODETEXT: u32 = 13;
 pub const GMEM_MOVEABLE: u32 = 0x0002;
 pub const ERROR_ALREADY_EXISTS: i32 = 183;
 pub const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+pub const HANDLE_FLAG_INHERIT: u32 = 0x0000_0001;
+pub const STARTF_USESTDHANDLES: u32 = 0x0000_0100;
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub const WAIT_TIMEOUT: u32 = 258;
 
 pub const HKEY_CURRENT_USER: HKEY = 0x8000_0001u32 as i32 as isize as HKEY;
 pub const KEY_QUERY_VALUE: u32 = 0x0001;
@@ -296,6 +317,7 @@ pub const REG_SZ: u32 = 1;
 pub const WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY: u32 = 4;
 pub const WINHTTP_FLAG_SECURE: u32 = 0x0080_0000;
 pub const WINHTTP_QUERY_STATUS_CODE: u32 = 19;
+pub const WINHTTP_QUERY_CONTENT_LENGTH: u32 = 5;
 pub const WINHTTP_QUERY_FLAG_NUMBER: u32 = 0x2000_0000;
 pub const ERROR_WINHTTP_TIMEOUT: u32 = 12002;
 
@@ -526,6 +548,43 @@ pub struct SYSTEMTIME {
     pub wMilliseconds: u16,
 }
 
+#[repr(C)]
+pub struct SECURITY_ATTRIBUTES {
+    pub nLength: u32,
+    pub lpSecurityDescriptor: *mut c_void,
+    pub bInheritHandle: BOOL,
+}
+
+#[repr(C)]
+pub struct STARTUPINFOW {
+    pub cb: u32,
+    pub lpReserved: PWSTR,
+    pub lpDesktop: PWSTR,
+    pub lpTitle: PWSTR,
+    pub dwX: u32,
+    pub dwY: u32,
+    pub dwXSize: u32,
+    pub dwYSize: u32,
+    pub dwXCountChars: u32,
+    pub dwYCountChars: u32,
+    pub dwFillAttribute: u32,
+    pub dwFlags: u32,
+    pub wShowWindow: u16,
+    pub cbReserved2: u16,
+    pub lpReserved2: *mut u8,
+    pub hStdInput: HANDLE,
+    pub hStdOutput: HANDLE,
+    pub hStdError: HANDLE,
+}
+
+#[repr(C)]
+pub struct PROCESS_INFORMATION {
+    pub hProcess: HANDLE,
+    pub hThread: HANDLE,
+    pub dwProcessId: u32,
+    pub dwThreadId: u32,
+}
+
 // Layouts must match the Windows SDK (sizes on x64).
 #[cfg(target_pointer_width = "64")]
 const _: () = {
@@ -534,6 +593,9 @@ const _: () = {
     assert!(std::mem::size_of::<NOTIFYICONDATAW>() == 976);
     assert!(std::mem::size_of::<MSLLHOOKSTRUCT>() == 32);
     assert!(std::mem::size_of::<TEXTMETRICW>() == 60);
+    assert!(std::mem::size_of::<STARTUPINFOW>() == 104);
+    assert!(std::mem::size_of::<PROCESS_INFORMATION>() == 24);
+    assert!(std::mem::size_of::<SECURITY_ATTRIBUTES>() == 24);
 };
 
 /// All-zero value of a plain C struct.
@@ -590,6 +652,9 @@ windows_targets::link!("user32.dll" "system" fn GetSysColor(nindex: i32) -> u32)
 windows_targets::link!("user32.dll" "system" fn LoadCursorW(hinstance: HINSTANCE, lpcursorname: PCWSTR) -> HCURSOR);
 windows_targets::link!("user32.dll" "system" fn GetCursorPos(lppoint: *mut POINT) -> BOOL);
 windows_targets::link!("user32.dll" "system" fn GetCursorInfo(pci: *mut CURSORINFO) -> BOOL);
+windows_targets::link!("user32.dll" "system" fn SetCursor(hcursor: HCURSOR) -> HCURSOR);
+windows_targets::link!("user32.dll" "system" fn SetCapture(hwnd: HWND) -> HWND);
+windows_targets::link!("user32.dll" "system" fn ReleaseCapture() -> BOOL);
 windows_targets::link!("user32.dll" "system" fn MonitorFromPoint(pt: POINT, dwflags: u32) -> HMONITOR);
 windows_targets::link!("user32.dll" "system" fn MonitorFromWindow(hwnd: HWND, dwflags: u32) -> HMONITOR);
 windows_targets::link!("user32.dll" "system" fn GetMonitorInfoW(hmonitor: HMONITOR, lpmi: *mut MONITORINFO) -> BOOL);
@@ -650,6 +715,8 @@ windows_targets::link!("gdi32.dll" "system" fn CreateDIBSection(hdc: HDC, pbmi: 
 windows_targets::link!("gdi32.dll" "system" fn CreateBitmap(nwidth: i32, nheight: i32, nplanes: u32, nbitcount: u32, lpbits: *const c_void) -> HBITMAP);
 windows_targets::link!("gdi32.dll" "system" fn CreateRoundRectRgn(x1: i32, y1: i32, x2: i32, y2: i32, w: i32, h: i32) -> HRGN);
 windows_targets::link!("gdi32.dll" "system" fn GdiFlush() -> BOOL);
+windows_targets::link!("gdi32.dll" "system" fn BitBlt(hdc: HDC, x: i32, y: i32, cx: i32, cy: i32, hdcsrc: HDC, x1: i32, y1: i32, rop: u32) -> BOOL);
+windows_targets::link!("gdi32.dll" "system" fn CreateCompatibleBitmap(hdc: HDC, cx: i32, cy: i32) -> HBITMAP);
 
 // ---------------------------------------------------------------- kernel32
 
@@ -667,6 +734,14 @@ windows_targets::link!("kernel32.dll" "system" fn QueryFullProcessImageNameW(hpr
 windows_targets::link!("kernel32.dll" "system" fn CloseHandle(hobject: HANDLE) -> BOOL);
 windows_targets::link!("kernel32.dll" "system" fn GetLocalTime(lpsystemtime: *mut SYSTEMTIME));
 windows_targets::link!("kernel32.dll" "system" fn MulDiv(nnumber: i32, nnumerator: i32, ndenominator: i32) -> i32);
+windows_targets::link!("kernel32.dll" "system" fn CreatePipe(hreadpipe: *mut HANDLE, hwritepipe: *mut HANDLE, lppipeattributes: *const SECURITY_ATTRIBUTES, nsize: u32) -> BOOL);
+windows_targets::link!("kernel32.dll" "system" fn SetHandleInformation(hobject: HANDLE, dwmask: u32, dwflags: u32) -> BOOL);
+windows_targets::link!("kernel32.dll" "system" fn CreateProcessW(lpapplicationname: PCWSTR, lpcommandline: PWSTR, lpprocessattributes: *const SECURITY_ATTRIBUTES, lpthreadattributes: *const SECURITY_ATTRIBUTES, binherithandles: BOOL, dwcreationflags: u32, lpenvironment: *const c_void, lpcurrentdirectory: PCWSTR, lpstartupinfo: *const STARTUPINFOW, lpprocessinformation: *mut PROCESS_INFORMATION) -> BOOL);
+windows_targets::link!("kernel32.dll" "system" fn ReadFile(hfile: HANDLE, lpbuffer: *mut c_void, nnumberofbytestoread: u32, lpnumberofbytesread: *mut u32, lpoverlapped: *mut c_void) -> BOOL);
+windows_targets::link!("kernel32.dll" "system" fn PeekNamedPipe(hnamedpipe: HANDLE, lpbuffer: *mut c_void, nbuffersize: u32, lpbytesread: *mut u32, lptotalbytesavail: *mut u32, lpbytesleftthismessage: *mut u32) -> BOOL);
+windows_targets::link!("kernel32.dll" "system" fn WaitForSingleObject(hhandle: HANDLE, dwmilliseconds: u32) -> u32);
+windows_targets::link!("kernel32.dll" "system" fn GetExitCodeProcess(hprocess: HANDLE, lpexitcode: *mut u32) -> BOOL);
+windows_targets::link!("kernel32.dll" "system" fn TerminateProcess(hprocess: HANDLE, uexitcode: u32) -> BOOL);
 
 // ---------------------------------------------------------------- shell32, comctl32, dwmapi, shcore, advapi32
 
@@ -674,6 +749,7 @@ windows_targets::link!("shell32.dll" "system" fn Shell_NotifyIconW(dwmessage: u3
 windows_targets::link!("shell32.dll" "system" fn ShellExecuteW(hwnd: HWND, lpoperation: PCWSTR, lpfile: PCWSTR, lpparameters: PCWSTR, lpdirectory: PCWSTR, nshowcmd: i32) -> HINSTANCE);
 windows_targets::link!("comctl32.dll" "system" fn InitCommonControlsEx(picce: *const INITCOMMONCONTROLSEX) -> BOOL);
 windows_targets::link!("dwmapi.dll" "system" fn DwmSetWindowAttribute(hwnd: HWND, dwattribute: u32, pvattribute: *const c_void, cbattribute: u32) -> HRESULT);
+windows_targets::link!("dwmapi.dll" "system" fn DwmFlush() -> HRESULT);
 windows_targets::link!("api-ms-win-shcore-scaling-l1-1-1.dll" "system" fn GetDpiForMonitor(hmonitor: HMONITOR, dpitype: i32, dpix: *mut u32, dpiy: *mut u32) -> HRESULT);
 windows_targets::link!("advapi32.dll" "system" fn RegOpenKeyExW(hkey: HKEY, lpsubkey: PCWSTR, uloptions: u32, samdesired: u32, phkresult: *mut HKEY) -> i32);
 windows_targets::link!("advapi32.dll" "system" fn RegQueryValueExW(hkey: HKEY, lpvaluename: PCWSTR, lpreserved: *const u32, lptype: *mut u32, lpdata: *mut u8, lpcbdata: *mut u32) -> i32);
@@ -870,11 +946,133 @@ pub fn acquire_single_instance(name: &str) -> bool {
     }
 }
 
-pub fn message_box(owner: HWND, text: &str, title: &str, flags: u32) {
+/// Returns the button pressed (IDYES...).
+pub fn message_box(owner: HWND, text: &str, title: &str, flags: u32) -> i32 {
     let (t, c) = (wide(text), wide(title));
-    unsafe {
-        MessageBoxW(owner, t.as_ptr(), c.as_ptr(), flags | MB_SETFOREGROUND);
+    unsafe { MessageBoxW(owner, t.as_ptr(), c.as_ptr(), flags | MB_SETFOREGROUND) }
+}
+
+/// Output of a program run by [`run_hidden`].
+pub struct ProcessOutput {
+    pub exit_code: u32,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+}
+
+/// Runs `command_line` (program and arguments, quoted as on a command line)
+/// without a console window and collects what it prints. Killed after
+/// `timeout`. Errors are user-facing (Vietnamese).
+///
+/// Smaller than std::process::Command, which adds ~80 KB to the exe.
+pub fn run_hidden(command_line: &str, timeout: Duration) -> Result<ProcessOutput, String> {
+    /// A pipe whose write end the child inherits.
+    fn pipe() -> Option<(HANDLE, HANDLE)> {
+        let sa = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: null_mut(),
+            bInheritHandle: 1,
+        };
+        let (mut read, mut write) = (null_mut(), null_mut());
+        unsafe {
+            if CreatePipe(&mut read, &mut write, &sa, 0) == 0 {
+                return None;
+            }
+            SetHandleInformation(read, HANDLE_FLAG_INHERIT, 0);
+        }
+        Some((read, write))
     }
+
+    /// Reads what is available now; false once the pipe is closed and empty.
+    fn drain(pipe: HANDLE, into: &mut Vec<u8>) -> bool {
+        let mut buf = [0u8; 4096];
+        loop {
+            let mut available = 0u32;
+            unsafe {
+                if PeekNamedPipe(pipe, null_mut(), 0, null_mut(), &mut available, null_mut()) == 0 {
+                    return false; // broken pipe: the child exited and everything was read
+                }
+                if available == 0 {
+                    return true;
+                }
+                let mut read = 0u32;
+                if ReadFile(pipe, buf.as_mut_ptr().cast(), buf.len() as u32, &mut read, null_mut()) == 0 || read == 0 {
+                    return false;
+                }
+                into.extend_from_slice(&buf[..read as usize]);
+            }
+        }
+    }
+
+    let error = |what: &str| format!("{what}: {}", std::io::Error::last_os_error());
+    let (out_read, out_write) = pipe().ok_or_else(|| error("Không tạo được pipe"))?;
+    let Some((err_read, err_write)) = pipe() else {
+        unsafe {
+            CloseHandle(out_read);
+            CloseHandle(out_write);
+        }
+        return Err(error("Không tạo được pipe"));
+    };
+    let mut startup: STARTUPINFOW = zeroed();
+    startup.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
+    startup.dwFlags = STARTF_USESTDHANDLES;
+    startup.hStdOutput = out_write;
+    startup.hStdError = err_write;
+    let mut info: PROCESS_INFORMATION = zeroed();
+    let mut command = wide(command_line);
+    let started = unsafe {
+        CreateProcessW(null(), command.as_mut_ptr(), null(), null(), 1, CREATE_NO_WINDOW, null(), null(), &startup, &mut info)
+    };
+    let start_error = error("Không chạy được chương trình");
+    unsafe {
+        // The child has its own copies; ours must go so the pipes close when it exits.
+        CloseHandle(out_write);
+        CloseHandle(err_write);
+    }
+    if started == 0 {
+        unsafe {
+            CloseHandle(out_read);
+            CloseHandle(err_read);
+        }
+        return Err(start_error);
+    }
+    unsafe {
+        CloseHandle(info.hThread);
+    }
+
+    let deadline = Instant::now() + timeout;
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    let (mut out_open, mut err_open) = (true, true);
+    let mut timed_out = false;
+    while out_open || err_open {
+        out_open = out_open && drain(out_read, &mut stdout);
+        err_open = err_open && drain(err_read, &mut stderr);
+        if Instant::now() > deadline {
+            timed_out = true;
+            break;
+        }
+        if out_open || err_open {
+            unsafe {
+                WaitForSingleObject(info.hProcess, 15); // returns early when the child exits
+            }
+        }
+    }
+    let mut exit_code = 1u32;
+    unsafe {
+        if timed_out || WaitForSingleObject(info.hProcess, 5000) == WAIT_TIMEOUT {
+            timed_out = true;
+            TerminateProcess(info.hProcess, 1);
+            WaitForSingleObject(info.hProcess, 2000);
+        } else {
+            GetExitCodeProcess(info.hProcess, &mut exit_code);
+        }
+        CloseHandle(info.hProcess);
+        CloseHandle(out_read);
+        CloseHandle(err_read);
+    }
+    if timed_out {
+        return Err("Chương trình chạy quá lâu, đã dừng.".into());
+    }
+    Ok(ProcessOutput { exit_code, stdout, stderr })
 }
 
 /// An HWND that may be moved to another thread (only used for PostMessage).
@@ -921,6 +1119,27 @@ mod tests {
     fn plain_sleep_would_block_the_sender() {
         let (ok, elapsed) = send_while_owner_waits(std::thread::sleep);
         assert!(!ok || elapsed >= Duration::from_millis(400), "{ok} {elapsed:?}");
+    }
+
+    #[test]
+    fn run_hidden_collects_output_and_exit_code() {
+        let out = run_hidden(r#"cmd.exe /d /c "echo hello& echo oops 1>&2& exit /b 3""#, Duration::from_secs(10)).unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "hello");
+        assert_eq!(String::from_utf8_lossy(&out.stderr).trim(), "oops");
+        assert_eq!(out.exit_code, 3);
+
+        // More output than a pipe buffer holds: must not deadlock.
+        let big = run_hidden(r#"cmd.exe /d /c "for /l %i in (1,1,3000) do @echo line %i""#, Duration::from_secs(20)).unwrap();
+        assert_eq!(String::from_utf8_lossy(&big.stdout).lines().count(), 3000);
+        assert_eq!(big.exit_code, 0);
+    }
+
+    #[test]
+    fn run_hidden_kills_on_timeout_and_reports_missing_program() {
+        let started = Instant::now();
+        let slow = run_hidden("ping.exe -n 30 127.0.0.1", Duration::from_millis(500));
+        assert!(slow.is_err() && started.elapsed() < Duration::from_secs(5));
+        assert!(run_hidden(r#""Z:\no\such\program.exe""#, Duration::from_secs(5)).is_err());
     }
 
     #[test]

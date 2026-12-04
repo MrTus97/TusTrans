@@ -8,13 +8,17 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use crate::autoselect::MouseWatcher;
-use crate::config::{app_data_dir, default_config_path, Config, DEFAULT_HOTKEY, DEFAULT_TOGGLE_HOTKEY};
-use crate::hotkey::{self, Hotkey, HotkeyThread, SLOT_TOGGLE, SLOT_TRANSLATE};
+use crate::config::{
+    app_data_dir, default_config_path, Config, DEFAULT_HOTKEY, DEFAULT_OCR_HOTKEY, DEFAULT_TOGGLE_HOTKEY,
+};
+use crate::hotkey::{self, Hotkey, HotkeyThread, SLOT_OCR, SLOT_TOGGLE, SLOT_TRANSLATE};
 use crate::icon::AppIcons;
+use crate::ocr::{self, Image, OcrText};
 use crate::translator::{Outcome, TranslationService};
 use crate::ui;
 use crate::ui::popup::Popup;
 use crate::ui::settings::Settings;
+use crate::ui::snip::Snip;
 use crate::ui::toast::Toast;
 use crate::ui::tray::{self, MenuItem, Tray};
 use crate::win32::*;
@@ -31,6 +35,15 @@ pub const WM_APP_TRANSLATED: u32 = WM_APP + 14;
 pub const WM_APP_OPEN_SETTINGS: u32 = WM_APP + 15;
 /// wParam = 1 if saved.
 pub const WM_APP_SETTINGS_CLOSED: u32 = WM_APP + 16;
+/// Select a screen region and translate its text (OCR hotkey, tray menu).
+pub const WM_APP_START_OCR: u32 = WM_APP + 17;
+/// wParam = OCR request id, lParam = Box<Result<OcrText, String>>.
+pub const WM_APP_OCR_DONE: u32 = WM_APP + 18;
+/// wParam = OCR request id: a slow engine (Tesseract) started.
+pub const WM_APP_OCR_SLOW: u32 = WM_APP + 19;
+
+/// Every hotkey slot, for registering or freeing them all.
+const ALL_SLOTS: [i32; 3] = [SLOT_TRANSLATE, SLOT_TOGGLE, SLOT_OCR];
 
 const MAIN_CLASS: &str = "TusTranMain";
 
@@ -40,6 +53,7 @@ const CMD_PAUSE: usize = 3;
 const CMD_SETTINGS: usize = 4;
 const CMD_FOLDER: usize = 5;
 const CMD_QUIT: usize = 6;
+const CMD_OCR: usize = 7;
 
 /// What opened the popup.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +61,8 @@ pub enum Origin {
     Hotkey = 0,
     Auto = 1,
     Manual = 2,
+    /// Text read from a screen region (OCR).
+    Ocr = 3,
 }
 
 impl Origin {
@@ -54,6 +70,7 @@ impl Origin {
         match value {
             0 => Origin::Hotkey,
             1 => Origin::Auto,
+            3 => Origin::Ocr,
             _ => Origin::Manual,
         }
     }
@@ -105,7 +122,20 @@ pub struct App {
     watcher: RefCell<Option<MouseWatcher>>,
     paused: Cell<bool>,
     pub settings: RefCell<Option<Rc<Settings>>>,
+    /// The region-selection overlay, while open.
+    pub snip: RefCell<Option<Rc<Snip>>>,
+    /// Id of the latest OCR request (older results are dropped).
+    ocr_request: Cell<u64>,
     taskbar_created: u32,
+}
+
+/// The config field holding the hotkey of `slot`, and its default.
+fn hotkey_setting(cfg: &mut Config, slot: i32) -> (&mut String, &'static str) {
+    match slot {
+        SLOT_TRANSLATE => (&mut cfg.hotkey, DEFAULT_HOTKEY),
+        SLOT_TOGGLE => (&mut cfg.toggle_hotkey, DEFAULT_TOGGLE_HOTKEY),
+        _ => (&mut cfg.ocr_hotkey, DEFAULT_OCR_HOTKEY),
+    }
 }
 
 impl App {
@@ -126,6 +156,7 @@ impl App {
     }
 
     fn shutdown(&self) {
+        self.finish_snip(None);
         *self.watcher.borrow_mut() = None; // removes the mouse hook
         if let Some(mut hotkeys) = self.hotkeys.borrow_mut().take() {
             hotkeys.stop();
@@ -143,6 +174,9 @@ impl App {
         if !cfg.toggle_hotkey.is_empty() {
             text += &format!("\n{}: bật/tắt tự động dịch.", cfg.toggle_hotkey);
         }
+        if !cfg.ocr_hotkey.is_empty() {
+            text += &format!("\n{}: dịch chữ trong ảnh (kéo chọn vùng).", cfg.ocr_hotkey);
+        }
         text
     }
 
@@ -150,27 +184,16 @@ impl App {
 
     /// The configured hotkey for `slot`; an invalid value is reset to the default.
     fn configured_hotkey(&self, slot: i32) -> Option<Hotkey> {
-        let (text, default) = {
-            let cfg = self.config.borrow();
-            if slot == SLOT_TRANSLATE {
-                (cfg.hotkey.clone(), DEFAULT_HOTKEY)
-            } else {
-                (cfg.toggle_hotkey.clone(), DEFAULT_TOGGLE_HOTKEY)
-            }
-        };
+        let mut cfg = self.config.borrow_mut();
+        let (text, default) = hotkey_setting(&mut cfg, slot);
         if text.is_empty() {
             return None;
         }
-        match hotkey::parse_hotkey(&text) {
+        match hotkey::parse_hotkey(text) {
             Ok(hk) => Some(hk),
             Err(_) => {
                 crate::log_warn!("Invalid hotkey {text:?} in config, using {default}");
-                let mut cfg = self.config.borrow_mut();
-                if slot == SLOT_TRANSLATE {
-                    cfg.hotkey = default.into();
-                } else {
-                    cfg.toggle_hotkey = default.into();
-                }
+                *text = default.into();
                 hotkey::parse_hotkey(default).ok()
             }
         }
@@ -191,12 +214,11 @@ impl App {
 
     fn apply_hotkeys(&self) -> Vec<String> {
         if self.paused.get() {
-            self.register_hotkeys(&[(SLOT_TRANSLATE, None), (SLOT_TOGGLE, None)]);
+            self.register_hotkeys(&ALL_SLOTS.map(|slot| (slot, None)));
             return Vec::new();
         }
-        let translate = self.configured_hotkey(SLOT_TRANSLATE);
-        let toggle = self.configured_hotkey(SLOT_TOGGLE);
-        self.register_hotkeys(&[(SLOT_TRANSLATE, translate.as_ref()), (SLOT_TOGGLE, toggle.as_ref())])
+        let hotkeys = ALL_SLOTS.map(|slot| (slot, self.configured_hotkey(slot)));
+        self.register_hotkeys(&hotkeys.each_ref().map(|(slot, hk)| (*slot, hk.as_ref())))
     }
 
     fn warn_hotkeys_failed(&self, failed: &[String]) {
@@ -268,6 +290,87 @@ impl App {
         self.popup.show_with_text(text, origin);
     }
 
+    // ---- OCR ------------------------------------------------------------
+
+    /// Freezes the screen and lets the user drag over the text to read.
+    fn start_snip(&self) {
+        if self.snip.borrow().is_some() {
+            return;
+        }
+        // Our own windows must not end up in the screenshot: hide them, and
+        // give them time to disappear from the screen (fade-out).
+        let mut hidden = false;
+        if is_visible(self.popup.hwnd) {
+            self.popup.hide();
+            hidden = true;
+        }
+        if is_visible(self.toast.hwnd) {
+            self.toast.hide();
+            hidden = true;
+        }
+        if hidden {
+            start_snip_later(150);
+            return;
+        }
+        let Some(snip) = Snip::open() else {
+            self.toast.show_message("Không chụp được màn hình.", 2000);
+            return;
+        };
+        *self.snip.borrow_mut() = Some(snip.clone());
+        snip.show();
+    }
+
+    /// Closes the overlay; reads `region` (None = cancelled) on a worker thread.
+    pub fn finish_snip(&self, region: Option<Image>) {
+        let snip = self.snip.borrow_mut().take();
+        if let Some(snip) = snip {
+            unsafe {
+                DestroyWindow(snip.hwnd);
+            }
+        }
+        let Some(image) = region else {
+            return;
+        };
+        let id = self.ocr_request.get() + 1;
+        self.ocr_request.set(id);
+        let (source, tesseract_path) = {
+            let cfg = self.config.borrow();
+            (cfg.source_lang, cfg.tesseract_path.clone())
+        };
+        crate::log_info!("OCR of a {}x{} region", image.width, image.height);
+        let spawned = std::thread::Builder::new().name("ocr".into()).spawn(move || {
+            let slow = || {
+                post_message(WM_APP_OCR_SLOW, id as usize, 0);
+            };
+            let result = ocr::recognize(&image, source, &tesseract_path, &slow);
+            let boxed = Box::into_raw(Box::new(result));
+            if !post_message(WM_APP_OCR_DONE, id as usize, boxed as LPARAM) {
+                drop(unsafe { Box::from_raw(boxed) });
+            }
+        });
+        if spawned.is_err() {
+            self.popup.show_notice("Không tạo được luồng đọc chữ.", true);
+        }
+    }
+
+    fn on_ocr_slow(&self, id: u64) {
+        if id == self.ocr_request.get() {
+            self.toast.show_message("Đang đọc chữ bằng Tesseract…", 30_000);
+        }
+    }
+
+    fn on_ocr_done(&self, id: u64, result: Result<OcrText, String>) {
+        if id != self.ocr_request.get() {
+            return; // a newer region was selected meanwhile
+        }
+        self.toast.hide();
+        match result {
+            Ok(found) if !found.text.trim().is_empty() => self.popup.show_ocr_text(found),
+            Ok(_) => self.toast.show_message("Không nhận ra chữ nào trong vùng đã chọn.", 2000),
+            Err(message) => self.popup.show_notice(&message, true),
+        }
+    }
+
     // ---- tray -----------------------------------------------------------
 
     fn refresh_tray(&self) {
@@ -284,14 +387,22 @@ impl App {
                 if auto_active { "BẬT" } else { "TẮT" },
                 cfg.hotkey
             );
+            if !cfg.ocr_hotkey.is_empty() {
+                tip += &format!("\nDịch chữ trong ảnh: {}", cfg.ocr_hotkey);
+            }
         }
         self.tray.update(if auto_active { self.icons.small_auto } else { self.icons.small }, &tip);
     }
 
     fn show_menu(&self) {
-        let (auto, toggle) = {
+        let (auto, toggle, ocr_hotkey) = {
             let cfg = self.config.borrow();
-            (cfg.auto_translate, cfg.toggle_hotkey.clone())
+            (cfg.auto_translate, cfg.toggle_hotkey.clone(), cfg.ocr_hotkey.clone())
+        };
+        let ocr_text = if ocr_hotkey.is_empty() {
+            "Dịch chữ trong ảnh (chọn vùng màn hình)".to_string()
+        } else {
+            format!("Dịch chữ trong ảnh (chọn vùng màn hình) ({ocr_hotkey})")
         };
         let auto_text = if toggle.is_empty() {
             "Tự động dịch khi bôi đen".to_string()
@@ -303,6 +414,7 @@ impl App {
         }
         let items = [
             item(CMD_OPEN, "Mở cửa sổ dịch", false),
+            item(CMD_OCR, &ocr_text, false),
             None,
             item(CMD_AUTO, &auto_text, auto),
             item(CMD_PAUSE, "Tạm tắt toàn bộ (phím tắt và tự động dịch)", self.paused.get()),
@@ -314,6 +426,7 @@ impl App {
         ];
         match tray::show_menu(self.main_hwnd, &items) {
             CMD_OPEN => self.popup.show_with_text(None, Origin::Manual),
+            CMD_OCR => start_snip_later(250), // after the menu has faded out
             CMD_AUTO => self.set_auto_mode(!auto),
             CMD_PAUSE => self.set_paused(!self.paused.get()),
             CMD_SETTINGS => self.open_settings(),
@@ -339,7 +452,7 @@ impl App {
         }
         // Free the hotkeys and the mouse hook while the window is open, so the
         // hotkey boxes can record the current hotkeys.
-        self.register_hotkeys(&[(SLOT_TRANSLATE, None), (SLOT_TOGGLE, None)]);
+        self.register_hotkeys(&ALL_SLOTS.map(|slot| (slot, None)));
         *self.watcher.borrow_mut() = None;
         let config = self.config.borrow().clone();
         let settings = Settings::open(&config, self.icons.small, self.icons.big);
@@ -365,12 +478,21 @@ impl App {
     }
 }
 
+/// Starts the region selection after `ms` milliseconds.
+fn start_snip_later(ms: u64) {
+    let _ = std::thread::Builder::new().name("ocr-delay".into()).spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+        post_message(WM_APP_START_OCR, 0, 0);
+    });
+}
+
 unsafe extern "system" fn main_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     let Some(app) = try_app() else {
         // Free payloads that arrive while starting or shutting down.
         match msg {
             WM_APP_CAPTURED => drop(Box::from_raw(lparam as *mut Option<String>)),
             WM_APP_TRANSLATED => drop(Box::from_raw(lparam as *mut Outcome)),
+            WM_APP_OCR_DONE => drop(Box::from_raw(lparam as *mut Result<OcrText, String>)),
             _ => {}
         }
         return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -416,6 +538,19 @@ unsafe extern "system" fn main_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lpa
         }
         WM_APP_SETTINGS_CLOSED => {
             app.on_settings_closed(wparam != 0);
+            0
+        }
+        WM_APP_START_OCR => {
+            app.start_snip();
+            0
+        }
+        WM_APP_OCR_SLOW => {
+            app.on_ocr_slow(wparam as u64);
+            0
+        }
+        WM_APP_OCR_DONE => {
+            let result = *Box::from_raw(lparam as *mut Result<OcrText, String>);
+            app.on_ocr_done(wparam as u64, result);
             0
         }
         _ => DefWindowProcW(hwnd, msg, wparam, lparam),
@@ -479,6 +614,7 @@ pub fn run(autostart: bool) -> i32 {
         icons.small,
     );
     ui::register_class(ui::toast::CLASS, Some(ui::toast::wndproc), 0, null_mut(), null_mut(), null_mut());
+    ui::register_class(ui::snip::CLASS, Some(ui::snip::wndproc), 0, null_mut(), null_mut(), null_mut());
 
     let (class, title) = (wide(MAIN_CLASS), wide(APP_NAME));
     let main_hwnd = unsafe {
@@ -505,6 +641,8 @@ pub fn run(autostart: bool) -> i32 {
         watcher: RefCell::new(None),
         paused: Cell::new(false),
         settings: RefCell::new(None),
+        snip: RefCell::new(None),
+        ocr_request: Cell::new(0),
         taskbar_created,
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));

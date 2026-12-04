@@ -1,5 +1,5 @@
 //! Small dark notice near the mouse cursor that disappears by itself and never
-//! takes focus or clicks (used when auto mode is switched on/off).
+//! takes focus or clicks (auto mode switched on/off, OCR progress...).
 
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
@@ -61,6 +61,13 @@ impl Toast {
             SetWindowRgn(self.hwnd, CreateRoundRectRgn(0, 0, w + 1, h + 1, s(12), s(12)), 1);
             InvalidateRect(self.hwnd, null(), 1);
             SetTimer(self.hwnd, TIMER_HIDE, duration_ms, null());
+        }
+    }
+
+    pub fn hide(&self) {
+        unsafe {
+            KillTimer(self.hwnd, TIMER_HIDE);
+            ShowWindow(self.hwnd, SW_HIDE);
         }
     }
 

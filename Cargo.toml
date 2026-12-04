@@ -1,6 +1,6 @@
 [package]
 name = "tustran"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Bôi đen text, bấm phím tắt, xem bản dịch Anh/Nhật/Việt trong popup (Windows)"
 build = "build.rs"

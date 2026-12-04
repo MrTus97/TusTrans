@@ -15,6 +15,7 @@ use crate::{autoselect, capture};
 /// Hotkey slots, also the ids passed to RegisterHotKey.
 pub const SLOT_TRANSLATE: i32 = 1;
 pub const SLOT_TOGGLE: i32 = 2;
+pub const SLOT_OCR: i32 = 3;
 
 const WM_SET_HOTKEY: u32 = WM_APP + 1;
 /// wParam = delay in ms, lParam = autoselect::downs() at the gesture.
@@ -225,6 +226,10 @@ fn run(ready: Sender<u32>, reply: Sender<bool>, pending: Arc<Mutex<Option<Hotkey
             }
             WM_HOTKEY if msg.wParam == SLOT_TRANSLATE as usize => {
                 app::post_captured(copy(hwnd), Origin::Hotkey);
+            }
+            WM_HOTKEY if msg.wParam == SLOT_OCR as usize => {
+                capture::mask_held_modifiers();
+                app::post_message(app::WM_APP_START_OCR, 0, 0);
             }
             WM_HOTKEY if msg.wParam == SLOT_TOGGLE as usize => {
                 // The user still holds e.g. Alt: keep its release from opening

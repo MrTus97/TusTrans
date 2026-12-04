@@ -22,6 +22,8 @@ $defaults = @'
 {
   "hotkey": "Alt+F1",
   "toggle_hotkey": "Alt+F12",
+  "ocr_hotkey": "Alt+F2",
+  "tesseract_path": "",
   "source_lang": "auto",
   "target_lang": "vi",
   "fallback_target_lang": "ja",

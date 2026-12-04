@@ -11,7 +11,7 @@ const VI_STRONG: &[char] = &['đ', 'Đ', 'ă', 'Ă', 'ơ', 'Ơ', 'ư', 'Ư'];
 /// Accented letters Vietnamese shares with French/Spanish loanwords.
 const VI_WEAK: &str = "àáâãèéêìíòóôõùúýÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝ";
 
-fn is_japanese(c: char) -> bool {
+pub fn is_japanese(c: char) -> bool {
     matches!(c as u32,
         0x3040..=0x30FF     // hiragana, katakana
         | 0x31F0..=0x31FF   // katakana phonetic extensions

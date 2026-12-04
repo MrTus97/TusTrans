@@ -15,6 +15,7 @@ mod icon;
 mod langdetect;
 mod languages;
 mod logger;
+mod ocr;
 mod translator;
 mod ui;
 mod win32;

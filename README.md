@@ -6,7 +6,9 @@
 
 **Bôi đen chữ ở bất kỳ đâu trên Windows, bấm Alt+F1, đọc bản dịch Anh ⇄ Nhật ⇄ Việt ngay cạnh con trỏ.**
 
-*A tiny Windows tool: select text anywhere, press Alt+F1, and read the English / Japanese / Vietnamese translation in a popup.*
+**Chữ trong ảnh không bôi đen được? Bấm Alt+F2, kéo chuột chọn vùng là có bản dịch.**
+
+*A tiny Windows tool: select text anywhere, press Alt+F1, and read the English / Japanese / Vietnamese translation in a popup. For text inside images, press Alt+F2 and drag over it (OCR).*
 
 ![TusTran: bôi đen rồi bấm Alt+F1 để dịch](docs/images/demo.gif)
 
@@ -14,12 +16,15 @@
 
 - **Dịch ở mọi ứng dụng:** trình duyệt, Word, Excel, PDF, Teams, Slack, IDE... Ứng dụng nào bôi đen và copy được chữ thì dịch được.
 - **Chế độ tự động (Alt+F12):** khỏi bấm phím tắt, chỉ cần bôi đen (kéo chuột, nhấp đúp, Shift+click) là popup hiện ra.
+- **Dịch chữ trong ảnh (Alt+F2):** chữ không bôi đen được (ảnh chụp, video, slide, game...) thì bấm Alt+F2, kéo chuột chọn vùng. Tool đọc chữ bằng OCR có sẵn của Windows rồi dịch. Đọc được tiếng Anh, tiếng Nhật; tiếng Việt thì bấm một nút trong Cài đặt để cài thêm Tesseract. Miễn phí, không cần API key, ảnh không gửi đi đâu.
 - **Tự nhận diện ngôn ngữ:** chữ tiếng Anh hoặc tiếng Nhật được dịch sang tiếng Việt; chữ tiếng Việt được dịch sang tiếng Nhật. Đổi được trong Cài đặt, hoặc chọn lại ngay trên popup.
-- **Nhẹ:** một file `.exe` chưa tới 500 KB, dùng ít RAM, không cần cài .NET, Java hay thư viện nào khác.
+- **Nhẹ:** một file `.exe` chưa tới 600 KB, dùng ít RAM, không cần cài .NET, Java hay thư viện nào khác.
 - **Không đụng clipboard:** nội dung bạn đã copy trước đó được trả lại sau khi dịch.
 - **Portable:** giải nén là chạy. Cài đặt nằm luôn trong thư mục, mang sang máy khác vẫn còn.
 
 ![Chế độ tự động: chỉ cần bôi đen](docs/images/auto-mode.gif)
+
+![Dịch chữ trong ảnh: bấm Alt+F2, kéo chuột chọn vùng có chữ, popup hiện bản dịch](docs/images/ocr.gif)
 
 ## Tải về và sử dụng
 
@@ -43,15 +48,59 @@ Yêu cầu: Windows 10 (bản 1607 trở lên) hoặc Windows 11, 64-bit, có m�
 | --- | --- |
 | Bôi đen chữ, bấm **Alt+F1** | Popup hiện bản dịch |
 | **Alt+F12** | Bật/tắt chế độ tự động: chỉ cần bôi đen là dịch |
-| **Chuột phải icon 文** | Mở menu: Cài đặt, tạm tắt, thoát |
+| **Alt+F2**, kéo chuột chọn vùng | Đọc chữ trong vùng đó (OCR) rồi dịch. Esc hoặc chuột phải để hủy |
+| **Chuột phải icon 文** | Mở menu: mở cửa sổ dịch, dịch chữ trong ảnh, bật/tắt tự động dịch, tạm tắt, Cài đặt, mở thư mục cấu hình và log, thoát |
 
-Trong **Cài đặt** bạn có thể đổi phím tắt, ngôn ngữ đích, cỡ chữ, độ rộng popup, bật **Khởi động cùng Windows**...
+Trong **Cài đặt** bạn có thể đổi các phím tắt (dịch, tự động dịch, dịch chữ trong ảnh), ngôn ngữ đích, cỡ chữ, độ rộng popup, bật **Khởi động cùng Windows**, xem engine OCR nào dùng được và **cài Tesseract** để đọc chữ tiếng Việt trong ảnh...
 
 ![Cửa sổ Cài đặt](docs/images/settings.png)
 
+### Dịch chữ trong ảnh (OCR)
+
+Dùng khi chữ không bôi đen được: ảnh chụp màn hình, ảnh trong chat, video, slide đang trình chiếu, PDF scan, game, phần mềm khóa chọn chữ...
+
+1. Bấm **Alt+F2** (hoặc chuột phải icon 文 → *Dịch chữ trong ảnh*). Màn hình tối lại và đứng yên, phía trên có dòng hướng dẫn.
+2. **Kéo chuột** quanh vùng có chữ. Vùng được chọn sáng lên, có viền xanh.
+3. Thả chuột: tool đọc chữ trong vùng đó rồi mở popup dịch như khi bôi đen. Ô chữ gốc sửa được nếu đọc sai; dòng dưới cùng của popup ghi engine đã đọc chữ, ví dụ *chữ đọc bằng Windows OCR (en-US)*.
+4. Muốn hủy: bấm **Esc** hoặc **chuột phải**.
+
+Nhiều dòng trong cùng một đoạn văn được tự nối lại thành một câu trước khi dịch. Tool tự chọn engine theo ngôn ngữ của chữ (hoặc theo *Ngôn ngữ nguồn* nếu bạn đã chọn cố định trong Cài đặt). Đổi phím Alt+F2 trong Cài đặt, mục **Dịch chữ trong ảnh (OCR)**; xóa ô phím tắt nếu không cần.
+
+Chữ được đọc bằng **Windows OCR** có sẵn trong Windows 10/11: miễn phí, không cần API key, ảnh được đọc ngay trên máy và không gửi đi đâu, chỉ đoạn chữ đọc được mới được gửi đi dịch.
+
+- **Tiếng Anh:** thường có sẵn.
+- **Tiếng Nhật:** cần gói OCR tiếng Nhật. Mở PowerShell bằng quyền **Administrator** rồi chạy:
+
+  ```powershell
+  Add-WindowsCapability -Online -Name "Language.OCR~~~ja-JP~0.0.1.0"
+  ```
+
+- **Tiếng Việt:** Windows OCR không hỗ trợ, cần cài thêm Tesseract bằng một nút trong Cài đặt, xem [bên dưới](#đọc-chữ-tiếng-việt-cài-tesseract-bằng-một-nút).
+
+Mục **Dịch chữ trong ảnh (OCR)** trong Cài đặt cho biết engine nào đang dùng được. Chữ Hán nhỏ có thể bị đọc sai (ví dụ 金 thành 全): sửa lại ở ô chữ gốc trên popup, hoặc phóng to trước khi chọn vùng.
+
+#### Đọc chữ tiếng Việt (cài Tesseract bằng một nút)
+
+Windows OCR không đọc được tiếng Việt, nên tool dùng thêm [Tesseract](https://github.com/tesseract-ocr/tesseract), engine OCR miễn phí, mã nguồn mở. Chỉ cần cài một lần:
+
+1. Chuột phải icon 文 → **Cài đặt…** → mục **Dịch chữ trong ảnh (OCR)** → bấm **Cài Tesseract (đọc tiếng Việt)** → **Yes**.
+2. Tool tải gói `TusTran-tesseract.zip` (khoảng 20 MB, có sẵn dữ liệu tiếng Việt) từ trang Releases, giải nén rồi chạy thử. Tiến độ hiện ngay cạnh nút. Không cần quyền Administrator, không có trình cài đặt nào chạy.
+3. Xong: dòng trạng thái thành *Tesseract: Tiếng Việt* và nút đổi thành **Cài lại Tesseract**.
+
+![Mục OCR trong Cài đặt sau khi cài Tesseract](docs/images/ocr-tesseract-installed.png)
+
+Từ đó chữ tiếng Việt trong ảnh được đọc đủ dấu, kể cả nhiều dòng một lúc; dòng dưới cùng của popup ghi *chữ đọc bằng Tesseract (vie)*. Chữ tiếng Việt được dịch sang ngôn ngữ ở mục *Nếu text đã là ngôn ngữ đích* (mặc định tiếng Nhật), đổi được ngay trên popup.
+
+![Đọc chữ tiếng Việt trong ảnh bằng Tesseract rồi dịch sang tiếng Nhật](docs/images/ocr-vietnamese.gif)
+
+- **Cài vào đâu:** thư mục `tesseract` cạnh `TusTran.exe` (bản portable, mang sang máy khác vẫn dùng được) hoặc `%LOCALAPPDATA%\TusTran\tesseract`. Muốn gỡ thì xóa thư mục đó.
+- **Máy không vào được GitHub:** tải [TusTran-tesseract.zip](https://github.com/MrTus97/TusTrans/releases/latest/download/TusTran-tesseract.zip) ở máy khác, chép vào cạnh `TusTran.exe`, rồi bấm nút trên: tool dùng file có sẵn, không tải lại.
+- **Đã có Tesseract** (ví dụ bản cài của [UB Mannheim](https://github.com/UB-Mannheim/tesseract/wiki) có chọn ngôn ngữ Vietnamese): tool tự tìm ở thư mục cài mặc định; cài chỗ khác thì ghi đường dẫn vào `"tesseract_path"` trong `config.json`.
+- **Chưa cài Tesseract** thì chữ tiếng Việt vẫn đọc được bằng engine tiếng Anh nhưng mất dấu, và popup nhắc cài Tesseract.
+
 ### Lưu ý
 
-- **Quyền riêng tư:** đoạn chữ bạn dịch được gửi đến Google Translate. Không có dữ liệu nào khác được gửi đi. Đừng dịch thông tin mật.
+- **Quyền riêng tư:** đoạn chữ bạn dịch được gửi đến Google Translate. Không có dữ liệu nào khác được gửi đi; ảnh vùng chọn khi dịch chữ trong ảnh chỉ được đọc trên máy. Đừng dịch thông tin mật.
 - **Engine dịch hiện tại** dùng endpoint miễn phí, không chính thức của Google. Nếu dịch quá nhiều trong thời gian ngắn, Google có thể tạm chặn (lỗi 429). Đợi một lúc là dùng lại được.
 - **Phần mềm diệt virus của công ty** có thể chặn tool vì tool đọc thao tác chuột và gửi Ctrl+C để lấy chữ đang bôi đen. Khi đó cần bộ phận IT cho phép.
 - **Nơi lưu cài đặt:** `config.json` và file log `tustran.log` nằm ngay trong thư mục của tool. Xóa `config.json` thì tool chuyển sang lưu ở `%APPDATA%\TusTran`.
@@ -99,10 +148,12 @@ Lệnh này tạo `dist\TusTran\` (gồm `TusTran.exe`, `config.json`, `HUONG-DA
 TusTrans/
 ├── src/                    Mã nguồn Rust
 │   ├── engines/            Các engine dịch (thêm engine mới ở đây)
+│   ├── ocr/                Đọc chữ trong ảnh (Windows OCR, Tesseract, cài Tesseract)
 │   └── ui/                 Popup, cửa sổ Cài đặt, khay hệ thống, thông báo
 ├── assets/app.manifest     Manifest Windows (giao diện mới, DPI, UTF-8)
 ├── packaging/HUONG-DAN.txt Hướng dẫn đi kèm bản portable
 ├── scripts/package.ps1     Script build và đóng gói portable
+├── scripts/package-tesseract.ps1  Đóng gói Tesseract tiếng Việt (TusTran-tesseract.zip)
 ├── docs/images/            Ảnh và GIF minh họa cho README
 ├── .github/workflows/      GitHub Actions: build, test, phát hành
 ├── build.rs                Nhúng manifest vào file exe
@@ -116,16 +167,18 @@ App dùng control gốc của Windows (Win32), không dùng framework đồ họ
 | File | Nhiệm vụ |
 | --- | --- |
 | `src/main.rs`, `src/app.rs` | Khởi động, cửa sổ ẩn, icon khay, vòng lặp message |
-| `src/hotkey.rs` | Phím tắt toàn cục (dịch, bật/tắt tự động) và luồng lấy chữ |
+| `src/hotkey.rs` | Phím tắt toàn cục (dịch, bật/tắt tự động, OCR) và luồng lấy chữ |
 | `src/autoselect.rs` | Chế độ tự động: mouse hook nhận biết thao tác bôi đen |
 | `src/capture.rs`, `src/clipboard.rs` | Gửi Ctrl+C, đọc chữ, sao lưu và trả lại clipboard |
 | `src/ui/popup.rs` | Popup dịch |
+| `src/ui/snip.rs` | Màn hình chọn vùng để OCR |
 | `src/ui/settings.rs` | Cửa sổ Cài đặt |
 | `src/ui/toast.rs`, `src/ui/tray.rs` | Thông báo nhỏ khi bật/tắt; icon và menu ở khay |
 | `src/translator.rs` | Chạy engine ở luồng phụ, lưu tạm 300 bản dịch gần nhất |
 | `src/engines/` | Các engine dịch; hiện có Google (không chính thức) |
 | `src/config.rs` | Đọc/ghi `config.json`, chế độ portable |
 | `src/http.rs` | Gọi HTTPS qua WinHTTP |
+| `src/ocr/` | OCR: Windows OCR qua WinRT, Tesseract (tùy chọn) và nút cài Tesseract, ghép dòng thành đoạn |
 | `src/langdetect.rs` | Nhận diện Anh / Nhật / Việt theo ký tự |
 | `src/win32.rs` | Khai báo các hàm Windows mà app dùng |
 
@@ -195,7 +248,7 @@ Engine mới sẽ tự xuất hiện trong Cài đặt. Tùy chọn riêng của
    git push origin v0.3.0
    ```
 
-GitHub Actions sẽ build, chạy test, đóng gói rồi đăng file `TusTran-portable.zip` lên trang Releases. Link tải ở đầu README luôn trỏ tới bản mới nhất.
+GitHub Actions sẽ build, chạy test, đóng gói rồi đăng `TusTran-portable.zip` và gói Tesseract `TusTran-tesseract.zip` (do `scripts\package-tesseract.ps1` tạo, cần 7-Zip) lên trang Releases. Nút **Cài Tesseract** trong app tải gói này từ bản phát hành mới nhất, nên bản phát hành nào cũng phải có nó. Link tải ở đầu README luôn trỏ tới bản mới nhất.
 
 ## Đóng góp
 

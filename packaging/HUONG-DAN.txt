@@ -10,7 +10,23 @@ CÁCH DÙNG
 - Chạy TusTran.exe. Icon 文 xuất hiện ở khay hệ thống (góc phải thanh taskbar).
 - Bôi đen text rồi bấm Alt+F1: popup hiện bản dịch.
 - Alt+F12: bật/tắt chế độ tự động. Khi bật, chỉ cần bôi đen bằng chuột là dịch.
+- Alt+F2: dịch chữ trong ảnh (chữ không bôi đen được). Kéo chuột chọn vùng có chữ,
+  tool đọc chữ bằng OCR rồi dịch. Esc hoặc chuột phải để hủy.
 - Chuột phải icon 文: Cài đặt, tạm tắt, thoát.
+
+ĐỌC CHỮ TRONG ẢNH (OCR)
+Dùng Windows OCR có sẵn, miễn phí, không cần API key, không gửi ảnh đi đâu.
+- Tiếng Anh: thường có sẵn.
+- Tiếng Nhật: cần gói OCR tiếng Nhật. Mở PowerShell bằng quyền Administrator, chạy:
+    Add-WindowsCapability -Online -Name "Language.OCR~~~ja-JP~0.0.1.0"
+- Tiếng Việt: Windows OCR không đọc được, cần thêm Tesseract (miễn phí).
+  Vào Cài đặt, mục "Dịch chữ trong ảnh (OCR)", bấm "Cài Tesseract (đọc tiếng Việt)".
+  Tool tải gói TusTran-tesseract.zip (khoảng 20 MB) rồi giải nén vào thư mục
+  "tesseract" ngay trong thư mục này. Không cần quyền Administrator.
+  Máy không vào được GitHub: tải TusTran-tesseract.zip ở máy khác
+  (https://github.com/MrTus97/TusTrans/releases/latest), chép vào thư mục này
+  rồi bấm nút trên. Muốn gỡ thì xóa thư mục "tesseract".
+Trạng thái các engine OCR xem trong Cài đặt, mục "Dịch chữ trong ảnh (OCR)".
 
 CÀI ĐẶT VÀ LOG
 Cài đặt (config.json) và log (tustran.log) được lưu ngay trong thư mục này,

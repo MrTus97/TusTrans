@@ -13,12 +13,17 @@ use crate::languages::Lang;
 
 pub const DEFAULT_HOTKEY: &str = "Alt+F1";
 pub const DEFAULT_TOGGLE_HOTKEY: &str = "Alt+F12";
+pub const DEFAULT_OCR_HOTKEY: &str = "Alt+F2";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
     pub hotkey: String,
     /// Switches auto mode on/off. "" = no hotkey (tray menu only).
     pub toggle_hotkey: String,
+    /// Select a screen region and translate the text in it (OCR). "" = no hotkey.
+    pub ocr_hotkey: String,
+    /// tesseract.exe (or its folder) for Vietnamese OCR; "" = search the usual places.
+    pub tesseract_path: String,
     /// None = detect from the text.
     pub source_lang: Option<Lang>,
     pub target_lang: Lang,
@@ -41,6 +46,8 @@ impl Default for Config {
         Config {
             hotkey: DEFAULT_HOTKEY.into(),
             toggle_hotkey: DEFAULT_TOGGLE_HOTKEY.into(),
+            ocr_hotkey: DEFAULT_OCR_HOTKEY.into(),
+            tesseract_path: String::new(),
             source_lang: None,
             target_lang: Lang::Vi,
             fallback_target_lang: Lang::Ja,
@@ -128,6 +135,8 @@ impl Config {
         Config {
             hotkey: string("hotkey").filter(|s| !s.trim().is_empty()).unwrap_or(d.hotkey),
             toggle_hotkey: string("toggle_hotkey").unwrap_or(d.toggle_hotkey),
+            ocr_hotkey: string("ocr_hotkey").unwrap_or(d.ocr_hotkey),
+            tesseract_path: string("tesseract_path").unwrap_or(d.tesseract_path),
             source_lang: match string("source_lang").as_deref() {
                 Some(code) => Lang::from_code(code),
                 None => d.source_lang,
@@ -149,6 +158,8 @@ impl Config {
         json!({
             "hotkey": self.hotkey,
             "toggle_hotkey": self.toggle_hotkey,
+            "ocr_hotkey": self.ocr_hotkey,
+            "tesseract_path": self.tesseract_path,
             "source_lang": self.source_lang.map_or("auto", Lang::code),
             "target_lang": self.target_lang.code(),
             "fallback_target_lang": self.fallback_target_lang.code(),
@@ -195,6 +206,8 @@ mod tests {
         let cfg = Config {
             hotkey: "Ctrl+Alt+T".into(),
             toggle_hotkey: String::new(),
+            ocr_hotkey: "Ctrl+Alt+O".into(),
+            tesseract_path: r"D:\Tools\Tesseract-OCR".into(),
             target_lang: Lang::En,
             auto_translate: true,
             ..Config::default()
@@ -266,5 +279,7 @@ mod tests {
         assert!(cfg.auto_translate);
         assert_eq!(cfg.source_lang, None);
         assert_eq!(cfg.toggle_hotkey, DEFAULT_TOGGLE_HOTKEY);
+        assert_eq!(cfg.ocr_hotkey, DEFAULT_OCR_HOTKEY); // added later: gets the default
+        assert_eq!(cfg.tesseract_path, "");
     }
 }

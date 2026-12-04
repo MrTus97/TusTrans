@@ -59,9 +59,40 @@ pub fn post(
     body: &[u8],
     timeout_ms: u32,
 ) -> Result<(u32, Vec<u8>), HttpError> {
+    let mut response = Vec::new();
+    let status = request("POST", host, path_and_query, headers, body, timeout_ms, &mut |chunk, _| {
+        response.extend_from_slice(chunk);
+        true
+    })?;
+    Ok((status, response))
+}
+
+/// GET https://{host}{path_and_query}, following redirects, and hand the
+/// body to `sink` in chunks along with the total size (0 if the server did
+/// not say). `sink` returns false to stop. `timeout_ms` applies to each
+/// network operation, not to the whole download. Returns the final status;
+/// the body of an error status is passed to `sink` too.
+pub fn get(
+    host: &str,
+    path_and_query: &str,
+    timeout_ms: u32,
+    sink: &mut dyn FnMut(&[u8], u64) -> bool,
+) -> Result<u32, HttpError> {
+    request("GET", host, path_and_query, "", &[], timeout_ms, sink)
+}
+
+fn request(
+    verb: &str,
+    host: &str,
+    path_and_query: &str,
+    headers: &str,
+    body: &[u8],
+    timeout_ms: u32,
+    sink: &mut dyn FnMut(&[u8], u64) -> bool,
+) -> Result<u32, HttpError> {
     let agent = wide(USER_AGENT);
     let host_w = wide(host);
-    let verb = wide("POST");
+    let verb = wide(verb);
     let object = wide(path_and_query);
     let headers_w = wide(&format!("Accept: application/json,*/*\r\n{headers}"));
     // Bodies here are at most a few dozen KB.
@@ -87,28 +118,51 @@ pub fn post(
         if WinHttpReceiveResponse(request.0, null_mut()) == 0 {
             return Err(HttpError::last());
         }
-        let mut status: u32 = 0;
-        let mut size = std::mem::size_of::<u32>() as u32;
-        WinHttpQueryHeaders(
-            request.0,
-            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-            null(),
-            &mut status as *mut u32 as *mut c_void,
-            &mut size,
-            null_mut(),
-        );
-        let mut response = Vec::new();
-        let mut buf = vec![0u8; 16 * 1024];
+        let number = |query: u32| {
+            let mut value: u32 = 0;
+            let mut size = std::mem::size_of::<u32>() as u32;
+            let ok = WinHttpQueryHeaders(
+                request.0,
+                query | WINHTTP_QUERY_FLAG_NUMBER,
+                null(),
+                &mut value as *mut u32 as *mut c_void,
+                &mut size,
+                null_mut(),
+            );
+            if ok != 0 { value } else { 0 }
+        };
+        let status = number(WINHTTP_QUERY_STATUS_CODE);
+        let total = number(WINHTTP_QUERY_CONTENT_LENGTH) as u64;
+        let mut buf = vec![0u8; 64 * 1024];
         loop {
             let mut read = 0u32;
             if WinHttpReadData(request.0, buf.as_mut_ptr() as *mut c_void, buf.len() as u32, &mut read) == 0 {
                 return Err(HttpError::last());
             }
-            if read == 0 {
+            if read == 0 || !sink(&buf[..read as usize], total) {
                 break;
             }
-            response.extend_from_slice(&buf[..read as usize]);
         }
-        Ok((status, response))
+        Ok(status)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "downloads from GitHub"]
+    fn live_download_follows_redirects() {
+        // A release asset: github.com redirects to a CDN host.
+        let (mut size, mut total) = (0u64, 0u64);
+        let status = get("github.com", "/MrTus97/TusTrans/releases/latest/download/TusTran-portable.zip", 15_000, &mut |chunk, t| {
+            size += chunk.len() as u64;
+            total = t;
+            true
+        })
+        .expect("download failed");
+        assert_eq!(status, 200);
+        assert!(size > 100_000 && size == total, "{size} of {total}");
     }
 }

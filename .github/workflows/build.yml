@@ -1,6 +1,7 @@
 # Builds and tests on every push and pull request.
-# Pushing a tag such as v0.2.0 also builds the portable zip and publishes it
-# as a GitHub Release, so the README download link always gets the latest one.
+# Pushing a tag such as v0.2.0 also builds the portable zip and the Tesseract
+# add-on and publishes them as a GitHub Release, so the README download link
+# and the "Cài Tesseract" button in Settings always get the latest ones.
 name: Build
 
 on:
@@ -35,9 +36,16 @@ jobs:
           name: TusTran-portable
           path: dist/TusTran-portable.zip
 
+      - name: Package Tesseract add-on
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\package-tesseract.ps1 -Check
+
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/TusTran-portable.zip
+          files: |
+            dist/TusTran-portable.zip
+            dist/TusTran-tesseract.zip
           generate_release_notes: true

@@ -10,6 +10,7 @@ use crate::clipboard;
 use crate::config::Config;
 use crate::langdetect::detect_language;
 use crate::languages::{pick_target, Lang};
+use crate::ocr::OcrText;
 use crate::translator::{Outcome, TranslationService};
 use crate::win32::*;
 
@@ -96,6 +97,9 @@ pub struct Popup {
     /// (text, is_error) of the status line, restored after a flash message.
     status: RefCell<(String, bool)>,
     status_is_error: Cell<bool>,
+    /// Appended to the status after a translation of OCR text: which engine
+    /// read the text, and a warning if the reading is likely poor.
+    ocr_note: RefCell<String>,
 }
 
 impl Popup {
@@ -167,6 +171,7 @@ impl Popup {
             truncated: Cell::new(false),
             status: RefCell::new((String::new(), false)),
             status_is_error: Cell::new(false),
+            ocr_note: RefCell::new(String::new()),
         });
         popup.apply_dpi(unsafe { GetDpiForSystem() });
         popup
@@ -178,6 +183,9 @@ impl Popup {
     /// From auto mode the popup does not take the focus away from the app the
     /// user is reading; it closes on the next click elsewhere instead.
     pub fn show_with_text(&self, text: Option<String>, origin: Origin) {
+        if origin != Origin::Ocr {
+            self.ocr_note.borrow_mut().clear();
+        }
         let text = text.map(|t| t.trim().to_string()).unwrap_or_default();
         let cfg = self.config.borrow().clone();
         self.source_auto.set(cfg.source_lang.is_none());
@@ -241,6 +249,22 @@ impl Popup {
         }
     }
 
+    /// Shows and translates text read from the screen (OCR).
+    pub fn show_ocr_text(&self, found: OcrText) {
+        let mut note = format!(" · chữ đọc bằng {}", found.engine);
+        if let Some(warning) = &found.warning {
+            note += &format!("\n{warning}");
+        }
+        *self.ocr_note.borrow_mut() = note;
+        self.show_with_text(Some(found.text), Origin::Ocr);
+    }
+
+    /// Opens the popup empty, with `message` in the status line.
+    pub fn show_notice(&self, message: &str, error: bool) {
+        self.show_with_text(None, Origin::Manual);
+        self.set_status(message, error);
+    }
+
     pub fn hide(&self) {
         unsafe {
             ShowWindow(self.hwnd, SW_HIDE);
@@ -270,7 +294,8 @@ impl Popup {
             let timing =
                 if outcome.cached { "từ bộ nhớ đệm".to_string() } else { format!("{:.2}s", outcome.elapsed) };
             let note = if self.truncated.get() { " · chỉ dịch 5.000 ký tự đầu" } else { "" };
-            self.set_status(&format!("{} · {timing}{note}", outcome.engine_name), false);
+            let ocr = self.ocr_note.borrow().clone();
+            self.set_status(&format!("{} · {timing}{note}{ocr}", outcome.engine_name), false);
         } else {
             self.set_status(&outcome.error, true);
             super::show(self.c.retry, true);

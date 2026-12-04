@@ -7,6 +7,7 @@ use crate::win32::*;
 
 pub mod popup;
 pub mod settings;
+pub mod snip;
 pub mod toast;
 pub mod tray;
 
@@ -79,7 +80,7 @@ pub fn register_class(name: &str, proc_: WNDPROC, style: u32, background: HBRUSH
         cbWndExtra: 0,
         hInstance: hinstance(),
         hIcon: icon,
-        hCursor: unsafe { LoadCursorW(null_mut(), 32512usize as PCWSTR) }, // IDC_ARROW
+        hCursor: unsafe { LoadCursorW(null_mut(), IDC_ARROW) },
         hbrBackground: background,
         lpszMenuName: null(),
         lpszClassName: class.as_ptr(),
